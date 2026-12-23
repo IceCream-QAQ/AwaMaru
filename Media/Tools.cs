@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Globalization;
 
 namespace Maru.Media;
@@ -138,7 +139,7 @@ public sealed class Preferences
         Environment.SpecialFolder.LocalApplicationData), "AwaMaru", "settings.json");
     public static Preferences Load()
     {
-        try { return JsonSerializer.Deserialize<Preferences>(File.ReadAllText(SettingsFile)) ?? new(); }
+        try { return JsonSerializer.Deserialize(File.ReadAllText(SettingsFile), SettingsJson.Default.Preferences) ?? new(); }
         catch { return new(); }
     }
     public string Save()
@@ -146,9 +147,12 @@ public sealed class Preferences
         try {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
             var temp = SettingsFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(this));
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, SettingsJson.Default.Preferences));
             File.Move(temp, SettingsFile, true);
             return "";
         } catch (Exception e) { return "设置仅本次有效 · " + e.Message; }
     }
 }
+
+[JsonSerializable(typeof(Preferences))]
+internal partial class SettingsJson : JsonSerializerContext;

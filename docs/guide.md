@@ -2,16 +2,21 @@
 
 ## 下载桌面应用
 
-每次推送到 `master` 都会在 [GitHub Actions](https://github.com/IceCream-QAQ/AwaMaru/actions/workflows/package.yml) 上分别构建四个平台。登录 GitHub 后，打开对应的运行记录，在 **Artifacts** 区域下载文件。每个包都包含 .NET 运行时、FFmpeg 和 ffprobe。
+每次推送到 `master` 都会在 [GitHub Actions](https://github.com/IceCream-QAQ/AwaMaru/actions/workflows/package.yml) 上分别构建四个平台。登录 GitHub 后，打开对应的运行记录，在 **Artifacts** 区域下载文件。应用通过 .NET NativeAOT 编译，包含 FFmpeg 和 ffprobe，无需安装 .NET 或 JDK。
 
-| 系统 | 下载文件 | 解压后启动 |
+| 系统 | 下载文件 | 使用方式 |
 | --- | --- | --- |
 | Windows amd64 | `AwaMaru-windows-amd64.zip` | `AwA丸子头/AwA丸子头.exe` |
+| Windows amd64 | `AwaMaru-windows-amd64.msi` | 双击安装，通过开始菜单启动 |
 | Linux amd64 | `AwaMaru-linux-amd64.tar.gz` | `./AwaMaru/AwaMaru` |
 | Linux aarch64 | `AwaMaru-linux-aarch64.tar.gz` | `./AwaMaru/AwaMaru` |
-| macOS aarch64 | `AwaMaru-macos-aarch64.zip` | `AwA丸子头.app` |
+| Linux amd64 | `AwaMaru-linux-amd64.AppImage` | 加执行权限后运行 |
+| Linux aarch64 | `AwaMaru-linux-aarch64.AppImage` | 加执行权限后运行 |
+| macOS aarch64 | `AwaMaru-macos-aarch64.dmg` | 打开磁盘映像，将应用拖到 Applications |
 
-请完整解压并保留工具目录。Linux 需要图形桌面和中文字体。macOS 构建使用临时签名，未做 Apple 公证。
+便携压缩包需要完整解压。Windows 和 Linux 的 ffmpeg、ffprobe 共享一套 DLL 或 SO，请保留工具目录结构。macOS 使用 Jellyfin 提供的静态版，应用采用本地临时签名，未做 Apple 公证。
+
+Linux 需要图形桌面和中文字体。GitHub 下载后可能没有执行权限，请执行 `chmod +x AwaMaru-linux-*.AppImage`。未安装 FUSE 时可以加 `--appimage-extract-and-run` 启动。
 
 ## 批量处理
 
@@ -50,6 +55,10 @@ dotnet run --project App --no-build
 
 程序会在应用旁的 `tools` 目录和系统 PATH 中查找 `ffmpeg` 与 `ffprobe`。也可以在「设置」中选择同时包含两者的目录。视频压制用到 libx264 或 libx265，字幕烧录需要 libass，MP3 和 Opus 转码分别需要 libmp3lame 和 libopus。
 
+## NativeAOT
+
+日常开发可直接运行 Kotlin 工程。发布时由 [Native](../Native/Native.csproj) 提供可执行入口，原生编译器将 Kotlin 界面与 .NET 代码一起编译成目标平台的机器码。桌面 UI 仍由 kAwA 构建。设置使用 System.Text.Json 源生成。
+
 ## 测试
 
 将 ffmpeg 和 ffprobe 加入 PATH 后，用 Bash 执行 `./Tests/run.sh`。脚本会在临时目录生成双音轨视频和中文字幕，验证转码、选轨、字幕往返、取消、重试和重名保护。离屏窗口测试会模拟文件选择、拖放和点击，并将截图保存到同一临时目录。
@@ -58,7 +67,13 @@ dotnet run --project App --no-build
 
 [打包工作流](../.github/workflows/package.yml) 也可以通过 **Run workflow** 手动启动。每个任务都在目标系统和架构上构建，解压成品运行媒体和离屏界面测试，通过后独立上传。只上传应用包，不创建 Release。
 
-在对应平台的仓库根目录执行以下命令可以复现流水线。需要 Bash、curl 和 Python 3.11 或更新版本。Windows 请用 Git Bash。将 `rid` 设为 `win-x64`、`linux-x64`、`linux-arm64` 或 `osx-arm64`。
+在对应平台的仓库根目录执行以下命令可以复现流水线。需要 Bash、curl、Python 3.11+ 和对应的 NativeAOT 工具链。
+
+- Windows 使用 Git Bash、PowerShell 7、Visual Studio C++ 桌面工具及 Windows SDK。脚本在临时目录安装 WiX 5.0.2，并以管理方式解包 MSI 校验文件。
+- Linux 使用 clang、zlib1g-dev、desktop-file-utils、squashfs-tools 和中文字体。脚本按架构下载并校验 appimagetool 和 type2-runtime。
+- macOS 使用 Xcode 命令行工具、iconutil、codesign 和 hdiutil。磁盘映像验证会临时只读挂载并自动卸载。
+
+将 `rid` 设为 `win-x64`、`linux-x64`、`linux-arm64` 或 `osx-arm64`。
 
 ```sh
 rid=linux-x64
@@ -69,6 +84,6 @@ python3 scripts/fetch-ffmpeg.py "$rid" tools
 
 也可以跳过下载，把第二个参数换成已有的工具目录。下载脚本要求目标目录尚不存在，重复打包前请移走 `artifacts/<rid>/` 中的旧产物。
 
-[下载脚本](../scripts/fetch-ffmpeg.py) 固定了各平台的上游发行文件和 SHA-256。Windows 和 Linux 使用 [FFmpeg-Builds 的 GPL 月末快照](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45)，macOS 使用 [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg/releases/tag/v8.1.3-2)。升级或上游快照过期前，请同时更新下载地址、校验值和对应源码链接。每个流水线产物的 `licenses/SOURCES.txt` 记录了来源和编译选项。
+[下载脚本](../scripts/fetch-ffmpeg.py) 固定了各平台的上游发行文件和 SHA-256。Windows 和 Linux 使用 [FFmpeg-Builds 的 GPL 共享库月末快照](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45)，macOS 使用 [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg/releases/tag/v8.1.3-2)。升级或上游快照过期前，请同时更新下载地址、校验值和对应源码链接。每个流水线产物的 `licenses/SOURCES.txt` 记录了来源和编译选项。
 
 [第三方软件与许可](../licenses/README.md)

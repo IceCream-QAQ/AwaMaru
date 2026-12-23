@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Build one self-contained application with an explicit pair of native tools.
+# Publish on a native runner. Never silently fall back to a JIT build.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 rid="${1:?Use win-x64, linux-x64, linux-arm64 or osx-arm64}"
@@ -8,44 +8,61 @@ tools="$(cd "${2:?Supply a folder containing ffmpeg and ffprobe for the target p
 out="$root/artifacts/$rid"
 suffix=""
 case "$rid" in
-  win-x64) suffix=".exe"; release="$out/AwA丸子头"; archive="AwaMaru-windows-amd64.zip" ;;
-  linux-x64) release="$out/AwaMaru"; archive="AwaMaru-linux-amd64.tar.gz" ;;
-  linux-arm64) release="$out/AwaMaru"; archive="AwaMaru-linux-aarch64.tar.gz" ;;
-  osx-arm64) release="$out/AwA丸子头.app"; archive="AwaMaru-macos-aarch64.zip" ;;
+  win-x64)     suffix=".exe"; name=windows-amd64; folder="AwA丸子头" ;;
+  linux-x64)   name=linux-amd64; folder=AwaMaru ;;
+  linux-arm64) name=linux-aarch64; folder=AwaMaru ;;
+  osx-arm64)   name=macos-aarch64; folder="AwA丸子头.app" ;;
   *) echo "Unsupported runtime: $rid" >&2; exit 2 ;;
 esac
+release="$out/$folder"
+base="$out/AwaMaru-$name"
 for tool in ffmpeg ffprobe; do
     test -s "$tools/$tool$suffix" || { echo "Missing $tools/$tool$suffix" >&2; exit 1; }
 done
-if [[ -e "$release" || -e "$out/$archive" ]]; then
+if [[ -e "$release" ]] || compgen -G "$base.*" >/dev/null; then
     echo "Please move the previous package out of $out first." >&2
     exit 1
 fi
 mkdir -p "$out"
 cd "$root"
-# RID-specific restores add a target to the lock file. Keep it under obj/.
-dotnet publish App/AwaMaru.csproj -c Release -r "$rid" --self-contained -m:1 \
-    -p:PublishSingleFile=true -p:EnableSingleFileAnalyzer=false -p:DebugType=None \
-    -p:IncludeNativeLibrariesForSelfExtract=true -p:NuGetLockFilePath="obj/packages.$rid.lock.json" \
-    -o "$out/bin"
 
+# The platform lock lives under obj/ so ordinary development keeps its portable lock.
+dotnet publish Native/Native.csproj -c Release -r "$rid" -m:1 \
+    -p:NuGetLockFilePath="obj/packages.$rid.lock.json" -o "$out/bin"
+binary="$out/bin/AwaMaru.Native$suffix"
+test -s "$binary"
+# Copy only the native executable, not debug symbols or the intermediate managed build.
 if [[ "$rid" == osx-arm64 ]]; then
-    "$root/scripts/bundle-mac.sh" "$out/bin" "$tools" "$release"
-    ditto -c -k --norsrc --keepParent "$release" "$out/$archive"
-else
-    mkdir -p "$release/tools"
-    cp "$tools/ffmpeg$suffix" "$tools/ffprobe$suffix" "$release/tools/"
-    cp -R "$root/licenses" "$release/"
-    cp "$root/LICENSE" "$release/"
-    if [[ -f "$tools/SOURCES.txt" ]]; then cp "$tools/SOURCES.txt" "$release/licenses/"; fi
-    if [[ "$rid" == win-x64 ]]; then
-        cp "$out/bin/AwaMaru.exe" "$release/AwA丸子头.exe"
-        (cd "$out" && "${PYTHON:-python3}" -m zipfile -c "$archive" AwA丸子头)
-    else
-        cp "$out/bin/AwaMaru" "$release/"
-        chmod 755 "$release/AwaMaru" "$release/tools/ffmpeg" "$release/tools/ffprobe"
-        tar -czf "$out/$archive" -C "$out" AwaMaru
-    fi
+    "$root/scripts/bundle-mac.sh" "$binary" "$tools" "$release"
+    "$root/scripts/dmg.sh" "$release" "$base.dmg"
+    exit 0
 fi
-test -s "$out/$archive"
-echo "Packaged $out/$archive"
+
+mkdir -p "$release/tools"
+cp -R "$root/licenses" "$release/"
+cp "$root/LICENSE" "$release/"
+if [[ -f "$tools/SOURCES.txt" ]]; then cp "$tools/SOURCES.txt" "$release/licenses/"; fi
+if [[ "$rid" == win-x64 ]]; then
+    cp "$binary" "$release/AwA丸子头.exe"
+    cp "$tools/ffmpeg.exe" "$tools/ffprobe.exe" "$release/tools/"
+    for dll in "$tools"/{avcodec,avdevice,avfilter,avformat,avutil,swresample,swscale}-*.dll; do
+        if [[ -f "$dll" ]]; then cp "$dll" "$release/tools/"; fi
+    done
+    (cd "$out" && "${PYTHON:-python3}" -m zipfile -c "$base.zip" "$folder")
+    pwsh -NoProfile -NonInteractive -File scripts/windows-msi.ps1
+else
+    cp "$binary" "$release/AwaMaru"
+    chmod 755 "$release/AwaMaru"
+    if [[ -d "$tools/bin" && -d "$tools/lib" ]]; then
+        # The packaged ELF files use a relative RPATH of $ORIGIN/../lib.
+        mkdir -p "$release/tools/bin" "$release/tools/lib"
+        cp "$tools/bin/"{ffmpeg,ffprobe} "$release/tools/bin/"
+        cp -P "$tools/lib/"lib{avcodec,avdevice,avfilter,avformat,avutil,swresample,swscale}.so.* "$release/tools/lib/"
+        ln -s bin/ffmpeg "$release/tools/ffmpeg"
+        ln -s bin/ffprobe "$release/tools/ffprobe"
+    else
+        cp "$tools/ffmpeg" "$tools/ffprobe" "$release/tools/"
+    fi
+    tar -czf "$base.tar.gz" -C "$out" "$folder"
+    "$root/scripts/appimage.sh" "$rid" "$release" "$base.AppImage"
+fi

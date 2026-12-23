@@ -12,7 +12,7 @@ jobs:
   package:
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -20,15 +20,22 @@ jobs:
           - platform: Windows (amd64)
             runner: windows-2025
             rid: win-x64
+            package: AwaMaru-windows-amd64.zip
+            installer: AwaMaru-windows-amd64.msi
           - platform: Linux (amd64)
             runner: ubuntu-24.04
             rid: linux-x64
+            package: AwaMaru-linux-amd64.tar.gz
+            installer: AwaMaru-linux-amd64.AppImage
           - platform: Linux (aarch64)
             runner: ubuntu-24.04-arm
             rid: linux-arm64
+            package: AwaMaru-linux-aarch64.tar.gz
+            installer: AwaMaru-linux-aarch64.AppImage
           - platform: macOS (aarch64)
             runner: macos-15
             rid: osx-arm64
+            package: AwaMaru-macos-aarch64.dmg
 
     defaults:
       run:
@@ -56,11 +63,11 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Install fonts for headless tests
+      - name: Install NativeAOT, AppImage and font dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends clang zlib1g-dev desktop-file-utils squashfs-tools fonts-noto-cjk fonts-dejavu-core
 
       - name: Restore locked dependencies
         run: dotnet restore AwaMaru.slnx --locked-mode
@@ -68,15 +75,23 @@ jobs:
       - name: Fetch and verify FFmpeg
         run: python scripts/fetch-ffmpeg.py "$RID" tools
 
-      - name: Publish and package
+      - name: Compile with NativeAOT and package
         run: ./scripts/publish.sh "$RID" tools
 
       - name: Test the packaged application
         run: ./Tests/package.sh "$RID"
 
-      - name: Upload package
+      - name: Upload ${{ matrix.package }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          path: artifacts/${{ matrix.rid }}/AwaMaru-*
+          path: artifacts/${{ matrix.rid }}/${{ matrix.package }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload ${{ matrix.installer }}
+        if: matrix.installer != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: artifacts/${{ matrix.rid }}/${{ matrix.installer }}
           archive: false
           if-no-files-found: error

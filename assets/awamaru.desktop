@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AwA丸子头
+Comment=FFmpeg desktop toolbox
+Comment[zh_CN]=批量压制视频、转换音频和处理字幕
+Exec=AwaMaru %F
+Icon=awamaru
+Terminal=false
+Categories=AudioVideo;AudioVideoEditing;

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="AwA丸子头" Manufacturer="IceCream-QAQ" Version="$(var.AppVersion)"
+           UpgradeCode="C2C9B20C-31FA-4020-857F-E607AE001136"
+           Scope="perMachine" Language="2052" Codepage="936" InstallerVersion="500">
+    <SummaryInformation Codepage="936" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="已安装更高版本的 AwA丸子头。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="AwaMaru.ico" SourceFile="$(var.AppIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="AwaMaru.ico" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="AwaMaru">
+        <Directory Id="MEDIATOOLS" Name="tools" />
+        <Directory Id="NOTICES" Name="licenses" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <Feature Id="Main" Title="AwA丸子头" Level="1">
+      <Component Directory="INSTALLFOLDER" Id="AppExe" Guid="*">
+        <File Id="AppBinary" Source="$(var.Payload)\AwA丸子头.exe" KeyPath="yes">
+          <Shortcut Id="StartMenu" Name="AwA丸子头" Directory="ProgramMenuFolder"
+                    Advertise="yes" Icon="AwaMaru.ico" WorkingDirectory="INSTALLFOLDER" />
+        </File>
+      </Component>
+      <ComponentGroupRef Id="SupportFiles" />
+    </Feature>
+  </Package>
+  <Fragment>
+    <ComponentGroup Id="SupportFiles">
+      <Files Directory="INSTALLFOLDER" Include="$(var.Payload)\LICENSE" />
+      <Files Directory="MEDIATOOLS" Include="$(var.Payload)\tools\*" />
+      <Files Directory="NOTICES" Include="$(var.Payload)\licenses\*" />
+    </ComponentGroup>
+  </Fragment>
+</Wix>

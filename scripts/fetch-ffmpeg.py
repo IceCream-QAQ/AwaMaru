@@ -5,6 +5,7 @@
 import argparse
 import hashlib
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -19,16 +20,16 @@ BUILD_URL = f"{BUILDS}/releases/download/{SNAPSHOT}/ffmpeg-n8.1.3-1018-g945159fc
 JELLYFIN = "https://github.com/jellyfin/jellyfin-ffmpeg"
 PACKAGES = {
     "win-x64": (
-        f"{BUILD_URL}-win64-gpl-8.1.zip",
-        "69f58130894c67902d03a475cc3faec8ed621118f803b32a954d430035762264",
+        f"{BUILD_URL}-win64-gpl-shared-8.1.zip",
+        "c857d67074b27ebbe31f22aaffea840dbf471d199c141b7fa89f1f18c28c4022",
     ),
     "linux-x64": (
-        f"{BUILD_URL}-linux64-gpl-8.1.tar.xz",
-        "3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da",
+        f"{BUILD_URL}-linux64-gpl-shared-8.1.tar.xz",
+        "e74164b65c9ea1487ace76af2c1ff7b3b1476bd4d62bd584b0fd986e0a8f3222",
     ),
     "linux-arm64": (
-        f"{BUILD_URL}-linuxarm64-gpl-8.1.tar.xz",
-        "ecc3b94e08441bbb1d1ed4e1d27c6000d8f8e7069a74661db639b8228fce6fdd",
+        f"{BUILD_URL}-linuxarm64-gpl-shared-8.1.tar.xz",
+        "3cf9679bd93da40c3c0baa18ad2ecff319e9a2ebca69633aa4b6095340bf1171",
     ),
     "osx-arm64": (
         f"{JELLYFIN}/releases/download/v8.1.3-2/jellyfin-ffmpeg_8.1.3-2_portable_macarm64-gpl.tar.xz",
@@ -37,28 +38,56 @@ PACKAGES = {
 }
 
 
-def extract(archive, folder, wanted):
-    # Copy regular files by basename only. Never unpack a path supplied by the archive.
-    def copy(name, source):
-        with source, (folder / name).open("xb") as dest:
-            shutil.copyfileobj(source, dest)
-        (folder / name).chmod(0o755)
-        wanted.remove(name)
+# Keep the Linux ELF layout: $ORIGIN/../lib, with two top-level links for Tools.
+LIBS = {"avcodec", "avdevice", "avfilter", "avformat", "avutil", "swresample", "swscale"}
 
-    if zipfile.is_zipfile(archive):
+
+def extract(archive, folder, rid):
+    windows = rid == "win-x64"
+    linux = rid.startswith("linux-")
+    suffix = ".exe" if windows else ""
+    commands = {"ffmpeg" + suffix, "ffprobe" + suffix}
+    libs = set()
+
+    def destination(path):
+        name = Path(path).name
+        if name in commands:
+            return (folder / "bin" if linux else folder) / name
+        # Use only the known DLLs or ELF sonames. Never extract supplied links.
+        if windows:
+            match = re.fullmatch(r"([a-z]+)-[0-9]+[.]dll", name)
+        elif linux:
+            match = re.fullmatch(r"lib([a-z]+)[.]so[.]([0-9]+)[.][0-9]+[.][0-9]+", name)
+        else:
+            return None
+        if match and match[1] in LIBS:
+            libs.add(match[1])
+            return folder / name if windows else folder / "lib" / f"lib{match[1]}.so.{match[2]}"
+        return None
+
+    def copy(path, source):
+        path.parent.mkdir(exist_ok=True)
+        with source, path.open("xb") as dest:
+            shutil.copyfileobj(source, dest)
+        path.chmod(0o755)
+
+    if windows:
         with zipfile.ZipFile(archive) as package:
-            for entry in package.infolist():
-                name = Path(entry.filename).name
-                if name in wanted and not entry.is_dir():
-                    copy(name, package.open(entry))
+            for member in package.infolist():
+                if not member.is_dir() and (path := destination(member.filename)):
+                    copy(path, package.open(member))
     else:
         with tarfile.open(archive, "r|xz") as package:
-            for entry in package:
-                name = Path(entry.name).name
-                if name in wanted and entry.isfile():
-                    copy(name, package.extractfile(entry))
-    if wanted:
-        raise RuntimeError(f"Missing tools: {sorted(wanted)}")
+            for member in package:
+                if member.isfile() and (path := destination(member.name)):
+                    copy(path, package.extractfile(member))
+    if (windows or linux) and libs != LIBS:
+        raise RuntimeError(f"Missing FFmpeg shared libraries: {LIBS - libs}")
+    for name in commands:
+        if linux:
+            (folder / name).symlink_to("bin/" + name)
+        if not (folder / name).is_file():
+            raise RuntimeError(f"Missing {name}")
 
 
 def main():
@@ -80,7 +109,7 @@ def main():
                 raise RuntimeError(f"SHA-256 mismatch: {url}")
         folder = Path(scratch) / "tools"
         folder.mkdir()
-        extract(archive, folder, set(tools))
+        extract(archive, folder, args.rid)
         # Run both binaries on the target runner before including them in an artifact.
         for name in tools:
             version = subprocess.check_output([folder / name, "-version"], text=True, timeout=30)
