@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="App/AwaMaru.csproj" />
+  <Project Path="Media/Media.csproj" />
+</Solution>

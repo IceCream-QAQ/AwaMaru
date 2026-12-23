@@ -1,0 +1,17 @@
+<Project Sdk="DotKt.Sdk/0.9.37">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>maru</RootNamespace>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Version>0.1.0</Version>
+    <Product>AwA丸子头</Product>
+    <ApplicationIcon>../assets/AwaMaru.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Media/Media.csproj" />
+    <PackageReference Include="evil-kt.kAwA" Version="[0.1.0-preview.1]" />
+    <PackageReference Include="evil-kt.kAwA.Hosting" Version="[0.1.0-preview.1]" />
+    <PackageReference Include="evil-kt.kAwA.Icons" Version="[0.1.0-preview.1]" />
+  </ItemGroup>
+</Project>

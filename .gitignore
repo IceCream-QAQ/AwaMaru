@@ -1,0 +1,17 @@
+bin/
+obj/
+.idea/
+.vs/
+artifacts/
+publish/
+.DS_Store
+*.user
+*.suo
+*.nupkg
+*.snupkg
+*.app/
+*.zip
+*.log
+.env
+.env.*
+/tools/
