@@ -15,3 +15,6 @@ publish/
 .env
 .env.*
 /tools/
+
+.source-cache/
+__pycache__/

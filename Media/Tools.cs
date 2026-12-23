@@ -39,6 +39,8 @@ public sealed class Tools
     public static bool Exists(string path) => File.Exists(path);
     public static bool IsFolder(string path) => Directory.Exists(path);
     public static string FullPath(string path) => Path.GetFullPath(path);
+    public static string SourceNotice => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
+        OperatingSystem.IsMacOS() ? "../Resources/licenses" : "licenses", "SOURCES.txt"));
     public static string SizeOf(string path)
     {
         try {

@@ -13,9 +13,10 @@ cp "$root/assets/Info.plist" "$app/Contents/Info.plist"
 cp "$root/assets/AwaMaru.icns" "$app/Contents/Resources/"
 cp -R "$root/licenses" "$app/Contents/Resources/"
 cp "$root/LICENSE" "$app/Contents/Resources/"
-if [[ -f "$tools/SOURCES.txt" ]]; then cp "$tools/SOURCES.txt" "$app/Contents/Resources/licenses/"; fi
+cp "$tools/"{SOURCES.txt,FFmpeg-files.sha256,FFmpeg-notices.txt} "$app/Contents/Resources/licenses"/
 cp "$binary" "$app/Contents/MacOS/AwaMaru"
 cp "$tools/ffmpeg" "$tools/ffprobe" "$app/Contents/MacOS/tools/"
+"${PYTHON:-python3}" "$root/scripts/ffmpeg_compliance.py" "$app/Contents/MacOS/tools" "$app/Contents/Resources/licenses"
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"

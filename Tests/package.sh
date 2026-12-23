@@ -39,11 +39,15 @@ suffix=""
 if [[ "$rid" == win-x64 ]]; then suffix=".exe"; fi
 test -x "$tools/ffmpeg$suffix"
 test -x "$tools/ffprobe$suffix"
+"${PYTHON:-python3}" "$root/scripts/ffmpeg_compliance.py" "$tools" "$licenses"
 export PATH="$tools:$PATH"
 "$root/Tests/run.sh" "$app"
 
 if [[ "$rid" == linux-* ]]; then
     images=("$out"/AwaMaru-linux-*.AppImage)
+    (cd "$dir" && "${images[0]}" --appimage-extract >/dev/null)
+    "${PYTHON:-python3}" "$root/scripts/ffmpeg_compliance.py" \
+        "$dir/squashfs-root/usr/bin/tools" "$dir/squashfs-root/usr/bin/licenses"
     # Run the same integration tests via the type-2 runtime without requiring FUSE.
     APPIMAGE_EXTRACT_AND_RUN=1 "$root/Tests/run.sh" "${images[0]}"
     echo "PASS AppImage on $rid"

@@ -2,7 +2,7 @@
 
 ## 下载桌面应用
 
-每次推送到 `master` 都会在 [GitHub Actions](https://github.com/IceCream-QAQ/AwaMaru/actions/workflows/package.yml) 上分别构建四个平台。登录 GitHub 后，打开对应的运行记录，在 **Artifacts** 区域下载文件。应用通过 .NET NativeAOT 编译，包含 FFmpeg 和 ffprobe，无需安装 .NET 或 JDK。
+每次推送到 `master` 都会在 [GitHub Actions](https://github.com/IceCream-QAQ/AwaMaru/actions/workflows/package.yml) 上分别构建四个平台。登录 GitHub 后，打开对应的运行记录，在 **Artifacts** 区域下载文件。同一运行中的 `AwaMaru-FFmpeg-Sources-<提交号>` 提供[应用和 FFmpeg 的对应源码、构建脚本及依赖获取说明](ffmpeg-sources.md)。应用通过 .NET NativeAOT 编译，包含 FFmpeg 和 ffprobe，无需安装 .NET 或 JDK。
 
 | 系统 | 下载文件 | 使用方式 |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ dotnet run --project App --no-build
 
 [打包工作流](../.github/workflows/package.yml) 也可以通过 **Run workflow** 手动启动。每个任务都在目标系统和架构上构建，解压成品运行媒体和离屏界面测试，通过后独立上传。只上传应用包，不创建 Release。
 
-在对应平台的仓库根目录执行以下命令可以复现流水线。需要 Bash、curl、Python 3.11+ 和对应的 NativeAOT 工具链。
+在对应平台的仓库根目录执行以下命令可以复现流水线。需要 Bash、Git、Subversion、curl、Python 3.11+ 和对应的 NativeAOT 工具链。
 
 - Windows 使用 Git Bash、PowerShell 7、Visual Studio C++ 桌面工具及 Windows SDK。脚本在临时目录安装 WiX 5.0.2，并以管理方式解包 MSI 校验文件。
 - Linux 使用 clang、zlib1g-dev、desktop-file-utils、squashfs-tools 和中文字体。脚本按架构下载并校验 appimagetool 和 type2-runtime。
@@ -77,12 +77,13 @@ dotnet run --project App --no-build
 
 ```sh
 rid=linux-x64
+python3 scripts/ffmpeg_sources.py --cache .source-cache --output artifacts/sources
 python3 scripts/fetch-ffmpeg.py "$rid" tools
 ./scripts/publish.sh "$rid" tools
 ./Tests/package.sh "$rid"
 ```
 
-也可以跳过下载，把第二个参数换成已有的工具目录。下载脚本要求目标目录尚不存在，重复打包前请移走 `artifacts/<rid>/` 中的旧产物。
+可直接将同一提交的源码附件解压到 `artifacts/sources`，跳过第一步。手动打包只接受具有匹配的许可、来源和文件清单的工具目录。下载脚本要求目标目录尚不存在，重复打包前请移走 `artifacts/<rid>/` 中的旧产物。
 
 [下载脚本](../scripts/fetch-ffmpeg.py) 固定了各平台的上游发行文件和 SHA-256。Windows 和 Linux 使用 [FFmpeg-Builds 的 GPL 共享库月末快照](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45)，macOS 使用 [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg/releases/tag/v8.1.3-2)。升级或上游快照过期前，请同时更新下载地址、校验值和对应源码链接。每个流水线产物的 `licenses/SOURCES.txt` 记录了来源和编译选项。
 

@@ -19,6 +19,9 @@ base="$out/AwaMaru-$name"
 for tool in ffmpeg ffprobe; do
     test -s "$tools/$tool$suffix" || { echo "Missing $tools/$tool$suffix" >&2; exit 1; }
 done
+for notice in SOURCES.txt FFmpeg-files.sha256 FFmpeg-notices.txt; do
+    test -s "$tools/$notice" || { echo "Missing $notice. Prepare sources and tools as documented in docs/guide.md." >&2; exit 1; }
+done
 if [[ -e "$release" ]] || compgen -G "$base.*" >/dev/null; then
     echo "Please move the previous package out of $out first." >&2
     exit 1
@@ -41,13 +44,14 @@ fi
 mkdir -p "$release/tools"
 cp -R "$root/licenses" "$release/"
 cp "$root/LICENSE" "$release/"
-if [[ -f "$tools/SOURCES.txt" ]]; then cp "$tools/SOURCES.txt" "$release/licenses/"; fi
+cp "$tools/"{SOURCES.txt,FFmpeg-files.sha256,FFmpeg-notices.txt} "$release/licenses"/
 if [[ "$rid" == win-x64 ]]; then
     cp "$binary" "$release/AwA丸子头.exe"
     cp "$tools/ffmpeg.exe" "$tools/ffprobe.exe" "$release/tools/"
     for dll in "$tools"/{avcodec,avdevice,avfilter,avformat,avutil,swresample,swscale}-*.dll; do
         if [[ -f "$dll" ]]; then cp "$dll" "$release/tools/"; fi
     done
+    "${PYTHON:-python3}" scripts/ffmpeg_compliance.py "$release/tools" "$release/licenses"
     (cd "$out" && "${PYTHON:-python3}" -m zipfile -c "$base.zip" "$folder")
     pwsh -NoProfile -NonInteractive -File scripts/windows-msi.ps1
 else
@@ -63,6 +67,7 @@ else
     else
         cp "$tools/ffmpeg" "$tools/ffprobe" "$release/tools/"
     fi
+    "${PYTHON:-python3}" scripts/ffmpeg_compliance.py "$release/tools" "$release/licenses"
     tar -czf "$base.tar.gz" -C "$out" "$folder"
     "$root/scripts/appimage.sh" "$rid" "$release" "$base.AppImage"
 fi

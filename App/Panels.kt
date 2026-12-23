@@ -37,6 +37,18 @@ fun UiScope.settingsScreen(s: Studio) {
             VStack {}.height(12)
             caption("Kotlin  ·  DotKt  ·  kAwA")
             note("音视频处理在本机完成")
+            VStack {}.height(8)
+            caption("内置 FFmpeg 及 ffprobe")
+            note("GNU GPL 第 3 版或更新版本 · 不提供担保")
+            if (Tools.Exists(Tools.SourceNotice)) {
+                action("folder-open", "定位许可和对应源码说明", "soft") {
+                    s.reveal(Tools.SourceNotice)
+                }.id("source-notice")
+            } else {
+                action("copy", "复制 FFmpeg 源码说明链接", "soft") {
+                    s.copy("https://github.com/IceCream-QAQ/AwaMaru/blob/master/docs/ffmpeg-sources.md")
+                }.id("source-notice")
+            }
         }.center().width(370).fillHeight().card()
     }.padding(22).expanded().fillWidth().classes("area")
 }

@@ -4,7 +4,6 @@
 
 import argparse
 import hashlib
-import os
 import re
 from pathlib import Path
 import shutil
@@ -12,6 +11,8 @@ import subprocess
 import tarfile
 import tempfile
 import zipfile
+
+from ffmpeg_compliance import describe
 
 # The monthly snapshot is retained longer than daily FFmpeg-Builds releases.
 BUILDS = "https://github.com/FFmpeg-Builds/FFmpeg-Builds"
@@ -94,10 +95,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rid", choices=PACKAGES)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--sources", type=Path, default=Path("artifacts/sources"))
     args = parser.parse_args()
     url, digest = PACKAGES[args.rid]
-    suffix = ".exe" if args.rid == "win-x64" else ""
-    tools = ["ffmpeg" + suffix, "ffprobe" + suffix]
     target = args.output.resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
@@ -110,27 +110,7 @@ def main():
         folder = Path(scratch) / "tools"
         folder.mkdir()
         extract(archive, folder, args.rid)
-        # Run both binaries on the target runner before including them in an artifact.
-        for name in tools:
-            version = subprocess.check_output([folder / name, "-version"], text=True, timeout=30)
-            print(version.splitlines()[0])
-            if "--enable-gpl" not in version or "--enable-version3" not in version or any(
-                flag in version for flag in ("--enable-nonfree", "--enable-libfdk-aac")
-            ):
-                raise RuntimeError(f"Unexpected FFmpeg build configuration: {name}")
-        if args.rid == "osx-arm64":
-            source = f"{JELLYFIN}/tree/v8.1.3-2"
-            recipes = source
-        else:
-            source = "https://github.com/FFmpeg/FFmpeg/tree/945159fc5ba05803b630b64bfe62ace6d50b85ad"
-            recipes = f"{BUILDS}/tree/{SNAPSHOT}"
-        commit = os.environ.get("GITHUB_SHA", "master")
-        (folder / "SOURCES.txt").write_text(
-            f"AwA丸子头 (GPL-3.0-or-later)\nhttps://github.com/IceCream-QAQ/AwaMaru/tree/{commit}\n\n"
-            f"FFmpeg and ffprobe (unmodified)\n{url}\nSHA-256: {digest}\n"
-            f"Source: {source}\nBuild recipes and dependencies: {recipes}\n"
-            "This software is based in part on the work of the Independent JPEG Group.\n\n"
-            + version, encoding="utf-8")
+        describe(folder, args.rid, url, digest, args.sources)
         folder.rename(target)
 
 
