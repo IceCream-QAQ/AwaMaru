@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import ffmpeg_compliance as fc
-from ffmpeg_sources import collect
+from ffmpeg_sources import collect, svn_notice
 
 
 class DistributionTests(unittest.TestCase):
@@ -66,6 +66,13 @@ class DistributionTests(unittest.TestCase):
         archive.write_bytes(b"partial")
         with self.assertRaises(ValueError):
             collect(archive, ("f" * 40, "0" * 64, "https://invalid.example"))
+
+    def test_legacy_attribution(self):
+        name = svn_notice("scripts.d/50-xvid.sh", "AUTHORS", b"Christoph N\xe4geli")
+        self.assertEqual(name.decode("utf-8"), "Christoph Nägeli")
+        (self.licenses / fc.THIRD_PARTY).write_bytes(b"broken \xe4")
+        with self.assertRaises(UnicodeDecodeError):
+            self.verify()
 
 
 if __name__ == "__main__":

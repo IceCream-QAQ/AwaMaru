@@ -140,7 +140,7 @@ def render_notices(cache):
         for file, data in sorted(info.items()):
             if file.endswith(".sh") or file == "configure":
                 continue
-            text = data.decode("utf-8-sig", errors="replace").strip()
+            text = data.decode("utf-8-sig").strip()
             notices.append(f"==== {name} / {file} ({pin[0]}) ====\n{pin[2]}\n\n{text}\n")
     for name, required in [("btb-build", ["build.sh", "makeimage.sh", "download.sh"]),
                            ("jellyfin", ["builder/buildmac.sh", "debian/patches/series"])]:
@@ -149,6 +149,13 @@ def render_notices(cache):
                 raise ValueError(f"Missing build instructions: {name}/{file}")
     return {"FFmpeg-dependencies.tsv": dependency_index(metadata, entries),
             "FFmpeg-notices.txt": "\n".join(notices)}
+
+
+def svn_notice(recipe, file, data):
+    # The original AUTHORS file in Xvid r2204 uses Latin-1. Only transcode
+    # the readable aggregate; the tarball preserves the upstream file.
+    encoding = "latin-1" if recipe.endswith("/50-xvid.sh") and file == "AUTHORS" else "utf-8-sig"
+    return data.decode(encoding).encode("utf-8")
 
 
 def export_svn(dest, index):
@@ -169,7 +176,7 @@ def export_svn(dest, index):
                 for file in ("COPYING", "LICENSE", "AUTHORS"):
                     if (tree / file).is_file():
                         out.write(f"\n==== {url}@{rev} / {file} ====\n".encode())
-                        out.write((tree / file).read_bytes())
+                        out.write(svn_notice(recipe, file, (tree / file).read_bytes()))
 
 
 def main():

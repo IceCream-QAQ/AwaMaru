@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tarfile
 from ffmpeg_sources import LICENSES, LOCK, ROOT, pins, sha256, source_url
 
 REPORT = "SOURCES.txt"
@@ -40,23 +41,32 @@ def tool_output(exe, option):
                                    text=True, encoding="utf-8").strip()
 
 
-def validate_sources(folder):
+def validate_sources(folder, commit):
     require(normalize(folder / LOCK.name) == normalize(LOCK), "Wrong source bundle for this build")
-    for name, (_, checksum, _) in pins().items():
-        require(sha256(folder / f"{name}.tar.gz") == checksum, f"Missing or incorrect source: {name}")
+    required = {"AwaMaru.tar.gz", "README.md", "get-source.py", LOCK.name,
+                f"notices/{THIRD_PARTY}", f"notices/{INDEX}"}
+    required.update(row.split("\t")[-1] for row in normalize(LICENSES / INDEX).splitlines()[1:]
+                    if not row.endswith("\t-"))
+    checksums = {}
     for line in normalize(folder / "SHA256SUMS").splitlines():
         checksum, rel = line.split("  ", 1)
         target = (folder / rel).resolve()
-        require(target.is_relative_to(folder.resolve()) and sha256(target) == checksum,
+        require(rel not in checksums and target.is_relative_to(folder.resolve()) and sha256(target) == checksum,
                 f"Source bundle integrity check failed: {rel}")
+        checksums[rel] = checksum
+    require(required <= checksums.keys(), f"Missing sources: {required - checksums.keys()}")
+    for name, (_, checksum, _) in pins().items():
+        require(checksums.get(f"{name}.tar.gz") == checksum, f"Missing or incorrect source: {name}")
+    with tarfile.open(folder / "AwaMaru.tar.gz") as app:
+        require(app.pax_headers.get("comment") == commit, "Sources for a different app revision")
     require(normalize(folder / "notices" / INDEX) == normalize(LICENSES / INDEX), "Stale dependency index")
 
 
 def describe(folder, rid, url, digest, sources):
-    validate_sources(sources)
     repo = "https://github.com/" + os.environ.get("GITHUB_REPOSITORY", "IceCream-QAQ/AwaMaru")
     commit = os.getenv("GITHUB_SHA") or subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    validate_sources(sources, commit)
     guide = f"{repo}/blob/{commit}/docs/ffmpeg-sources.md"
     artifact = os.getenv("FFMPEG_SOURCE_URL", guide)
     expected = "8.1.3-Jellyfin" if rid == "osx-arm64" else "n8.1.3-1018-g945159fc5b-20261130"
@@ -119,6 +129,8 @@ def verify(tools, licenses):
     for name in (INDEX, "GPL-3.0.txt", "FFmpeg-LICENSE.md", "FFmpeg-CREDITS.txt"):
         require(normalize(licenses / name) == normalize(LICENSES / name), f"Inconsistent {name}")
     report = normalize(licenses / REPORT)
+    notices = normalize(licenses / THIRD_PARTY)
+    require("\ufffd" not in notices, "Invalid Unicode in third-party notices")
     if os.getenv("GITHUB_ACTIONS") == "true":
         location = os.environ["FFMPEG_SOURCE_URL"]
         require(re.fullmatch(r"https://github\.com/[^/]+/[^/]+/actions/runs/\d+/artifacts/\d+", location)
