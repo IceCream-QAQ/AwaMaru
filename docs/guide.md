@@ -1,5 +1,18 @@
 # 使用与构建
 
+## 下载桌面应用
+
+每次推送到 `master` 都会在 [GitHub Actions](https://github.com/IceCream-QAQ/AwaMaru/actions/workflows/package.yml) 上分别构建四个平台。登录 GitHub 后，打开对应的运行记录，在 **Artifacts** 区域下载文件。每个包都包含 .NET 运行时、FFmpeg 和 ffprobe。
+
+| 系统 | 下载文件 | 解压后启动 |
+| --- | --- | --- |
+| Windows amd64 | `AwaMaru-windows-amd64.zip` | `AwA丸子头/AwA丸子头.exe` |
+| Linux amd64 | `AwaMaru-linux-amd64.tar.gz` | `./AwaMaru/AwaMaru` |
+| Linux aarch64 | `AwaMaru-linux-aarch64.tar.gz` | `./AwaMaru/AwaMaru` |
+| macOS aarch64 | `AwaMaru-macos-aarch64.zip` | `AwA丸子头.app` |
+
+请完整解压并保留工具目录。Linux 需要图形桌面和中文字体。macOS 构建使用临时签名，未做 Apple 公证。
+
 ## 批量处理
 
 1. 用「添加文件」多选，或直接拖放文件。列表中点选一行可以查看媒体信息。批量任务会处理列表中的所有文件。
@@ -39,17 +52,23 @@ dotnet run --project App --no-build
 
 ## 测试
 
-在 macOS 上将 ffmpeg 和 ffprobe 加入 PATH 后执行 `./Tests/run.sh`。脚本会在临时目录生成双音轨视频和中文字幕，验证转码、选轨、字幕往返、取消、重试和重名保护。离屏窗口测试会模拟文件选择、拖放和点击，并将截图保存到同一临时目录。
+将 ffmpeg 和 ffprobe 加入 PATH 后，用 Bash 执行 `./Tests/run.sh`。脚本会在临时目录生成双音轨视频和中文字幕，验证转码、选轨、字幕往返、取消、重试和重名保护。离屏窗口测试会模拟文件选择、拖放和点击，并将截图保存到同一临时目录。
 
 ## 打包
 
-仓库不包含 FFmpeg 二进制文件。打包脚本需要为每个目标平台提供包含 ffmpeg 和 ffprobe 的文件夹。下面的命令在 macOS 上执行，生成 Windows 压缩包还需要 Python 3。
+[打包工作流](../.github/workflows/package.yml) 也可以通过 **Run workflow** 手动启动。每个任务都在目标系统和架构上构建，解压成品运行媒体和离屏界面测试，通过后独立上传。只上传应用包，不创建 Release。
+
+在对应平台的仓库根目录执行以下命令可以复现流水线。需要 Bash、curl 和 Python 3.11 或更新版本。Windows 请用 Git Bash。将 `rid` 设为 `win-x64`、`linux-x64`、`linux-arm64` 或 `osx-arm64`。
 
 ```sh
-./scripts/publish.sh osx-arm64 /path/to/mac-tools
-./scripts/publish.sh win-x64 /path/to/windows-tools
+rid=linux-x64
+python3 scripts/fetch-ffmpeg.py "$rid" tools
+./scripts/publish.sh "$rid" tools
+./Tests/package.sh "$rid"
 ```
 
-产物位于 `artifacts/`。脚本默认保留已有应用，重新打包前请先移走上次的产物。macOS 应用采用本地临时签名。分发前请核对所用 FFmpeg 构建及其依赖的许可，补齐相应的声明与源代码。
+也可以跳过下载，把第二个参数换成已有的工具目录。下载脚本要求目标目录尚不存在，重复打包前请移走 `artifacts/<rid>/` 中的旧产物。
+
+[下载脚本](../scripts/fetch-ffmpeg.py) 固定了各平台的上游发行文件和 SHA-256。Windows 和 Linux 使用 [FFmpeg-Builds 的 GPL 月末快照](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45)，macOS 使用 [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg/releases/tag/v8.1.3-2)。升级或上游快照过期前，请同时更新下载地址、校验值和对应源码链接。每个流水线产物的 `licenses/SOURCES.txt` 记录了来源和编译选项。
 
 [第三方软件与许可](../licenses/README.md)

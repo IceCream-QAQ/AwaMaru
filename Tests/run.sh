@@ -27,7 +27,7 @@ cp "$source_clip" "$second"
 cp "clips/$name.srt" "more/$name.srt"
 "${app[@]}" --test "$source_clip" "$PWD/exports" "$second"
 probe() {
-    ffprobe -v error -select_streams "$2" -show_entries "stream=$3" -of default=nw=1:nk=1 "$1"
+    ffprobe -v error -select_streams "$2" -show_entries "stream=$3" -of default=nw=1:nk=1 "$1" | tr -d '\r'
 }
 test "$(probe "exports/${name}_压制.mp4" v:0 codec_name)" = h264
 test "$(probe "exports/${name}_压制 (1).mp4" v:0 codec_name)" = hevc
@@ -41,3 +41,4 @@ cmp "$source_clip" "exports/${name}_字幕 (1).mp4"
 test -z "$(find exports -name '*.partial.*' -print)"
 echo 'PASS independent output stream and file checks'
 "${app[@]}" --frames "$source_clip" "$PWD/ui"
+test -s home.png && test -s queue.png

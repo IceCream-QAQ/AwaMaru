@@ -16,4 +16,4 @@ dotnet run --project App
 
 将 `ffmpeg` 和 `ffprobe` 加入 PATH，或在应用设置中选择它们所在的目录。
 
-[使用与构建](docs/guide.md) · [GPL-3.0-or-later](LICENSE) · [第三方许可](licenses/README.md)
+[下载构建产物](https://github.com/IceCream-QAQ/AwaMaru/actions/workflows/package.yml) · [使用与构建](docs/guide.md) · [GPL-3.0-or-later](LICENSE) · [第三方许可](licenses/README.md)

@@ -1,0 +1,82 @@
+name: Package AwA丸子头
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows (amd64)
+            runner: windows-2025
+            rid: win-x64
+          - platform: Linux (amd64)
+            runner: ubuntu-24.04
+            rid: linux-x64
+          - platform: Linux (aarch64)
+            runner: ubuntu-24.04-arm
+            rid: linux-arm64
+          - platform: macOS (aarch64)
+            runner: macos-15
+            rid: osx-arm64
+
+    defaults:
+      run:
+        shell: bash
+    env:
+      RID: ${{ matrix.rid }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      PYTHON: python
+      PYTHONUTF8: '1'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+          skip-lts-prepass: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+
+      - name: Install fonts for headless tests
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-dejavu-core
+
+      - name: Restore locked dependencies
+        run: dotnet restore AwaMaru.slnx --locked-mode
+
+      - name: Fetch and verify FFmpeg
+        run: python scripts/fetch-ffmpeg.py "$RID" tools
+
+      - name: Publish and package
+        run: ./scripts/publish.sh "$RID" tools
+
+      - name: Test the packaged application
+        run: ./Tests/package.sh "$RID"
+
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: artifacts/${{ matrix.rid }}/AwaMaru-*
+          archive: false
+          if-no-files-found: error

@@ -12,6 +12,8 @@ mkdir -p "$app/Contents/MacOS/tools" "$app/Contents/Resources"
 cp "$root/assets/Info.plist" "$app/Contents/Info.plist"
 cp "$root/assets/AwaMaru.icns" "$app/Contents/Resources/"
 cp -R "$root/licenses" "$app/Contents/Resources/"
+cp "$root/LICENSE" "$app/Contents/Resources/"
+if [[ -f "$tools/SOURCES.txt" ]]; then cp "$tools/SOURCES.txt" "$app/Contents/Resources/licenses/"; fi
 cp -R "$bin/." "$app/Contents/MacOS/"
 cp "$tools/ffmpeg" "$tools/ffprobe" "$app/Contents/MacOS/tools/"
 plutil -lint "$app/Contents/Info.plist"
